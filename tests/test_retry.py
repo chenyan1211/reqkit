@@ -60,6 +60,19 @@ class RetryPolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RetryPolicy(max_attempts=0)
 
+    def test_parse_retry_after_seconds(self):
+        parse = Client._parse_retry_after
+        self.assertEqual(parse("120"), 120.0)
+        self.assertEqual(parse("0"), 0.0)
+        self.assertEqual(parse("-5"), 0.0)
+
+    def test_parse_retry_after_http_date(self):
+        parse = Client._parse_retry_after
+        # Far-future date yields a positive delay; malformed yields None.
+        self.assertGreater(parse("Wed, 21 Oct 2099 07:28:00 GMT"), 0)
+        self.assertIsNone(parse("not a date"))
+        self.assertIsNone(parse(None))
+
 
 class ClientTests(unittest.TestCase):
     def test_returns_immediately_on_success(self):

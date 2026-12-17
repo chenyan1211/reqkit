@@ -8,6 +8,8 @@ from __future__ import annotations
 import random
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Mapping, Optional
 
 import requests
@@ -128,11 +130,28 @@ class Client:
 
     @staticmethod
     def _parse_retry_after(value: Optional[str]) -> Optional[float]:
+        """Parse a ``Retry-After`` header per RFC 7231.
+
+        Accepts either delta-seconds (``"120"``) or an HTTP-date
+        (``"Wed, 21 Oct 2015 07:28:00 GMT"``). Returns seconds from now,
+        clamped to zero for dates already in the past. ``None`` means the
+        header was absent or malformed.
+        """
         if not value:
             return None
+        value = value.strip()
         try:
-            return float(value)
+            return max(float(value), 0.0)
         except (TypeError, ValueError):
+            pass
+        try:
+            when = parsedate_to_datetime(value)
+            if when is None:
+                return None
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=timezone.utc)
+            return max((when - datetime.now(timezone.utc)).total_seconds(), 0.0)
+        except (TypeError, ValueError, OverflowError):
             return None
 
     def get(self, url: str, **kwargs: Any) -> requests.Response:
