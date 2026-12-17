@@ -108,6 +108,13 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 404)
         self.assertEqual(session.calls, 1)
 
+    def test_head_and_options_helpers(self):
+        session = FakeSession([FakeResponse(200), FakeResponse(204)])
+        client = Client(session=session, retry=RetryPolicy(base_delay=0))
+        self.assertEqual(client.head("http://example.com").status_code, 200)
+        self.assertEqual(client.options("http://example.com").status_code, 204)
+        self.assertEqual(session.calls, 2)
+
     def test_retries_on_connection_error(self):
         session = FakeSession([
             requests.ConnectionError("boom"),
