@@ -7,7 +7,7 @@ random `502`s, `429` rate limits, or a flaky network, `reqkit` packages the bori
 essential plumbing into one composable client:
 
 - **Retries with exponential backoff + jitter** on transient failures (`408/425/429/5xx`)
-- **Honours `Retry-After`** headers from rate-limited responses
+- **Honours `Retry-After`** headers from rate-limited responses (both delta-seconds and HTTP-date forms, per RFC 7231)
 - **Token-bucket rate limiting** to stay under a provider's requests-per-second quota
 - **Structured JSON-lines logging** of every attempt (method, URL, status, latency)
 - **Tiny CLI** for quick terminal requests
@@ -37,6 +37,21 @@ with Client(
 
 When retries are exhausted, a `RetryError` is raised. The last response is available
 on `exc.last_response` for inspection.
+
+The client exposes helpers for `get`, `post`, `put`, `patch`, `delete`, `head` and
+`options`; all delegate to `request()` and share the same retry/rate-limit policy.
+
+### Retry-After handling
+
+When a response carries `Retry-After`, `reqkit` waits for the requested duration
+before retrying instead of using exponential backoff:
+
+- delta-seconds: `Retry-After: 120`
+- HTTP-date: `Retry-After: Wed, 21 Oct 2015 07:28:00 GMT` (dates in the past are
+  treated as zero delay)
+
+The wait is always capped by `RetryPolicy.max_delay`. Set
+`respect_retry_after=False` to ignore the header and always use backoff.
 
 ### Retry policy
 
